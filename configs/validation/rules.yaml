@@ -1,0 +1,9 @@
+validation:
+  passes:
+    - "syntax"
+    - "structure"
+    - "semantic"
+    - "dedup"
+    - "label_alignment"
+  syntax_check_command: "javac -proc:none"
+  max_dedup_distance: 0.1

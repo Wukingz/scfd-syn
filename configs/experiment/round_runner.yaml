@@ -1,0 +1,8 @@
+# Experiment-level config: merges with all stage configs.
+# Values here override stage defaults.
+
+run:
+  experiment_name: "default"
+  max_rounds: 5
+  seed: 42
+  dry_run: false

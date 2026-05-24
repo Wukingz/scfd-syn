@@ -1,0 +1,3 @@
+template:
+  slot_granularity: "line"
+  max_editable_slots: 3

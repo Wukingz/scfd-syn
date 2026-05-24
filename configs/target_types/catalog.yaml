@@ -1,0 +1,225 @@
+# SCFD-Syn Target Type Catalog
+# Two-level hierarchy: coarse family -> subtype
+# Structure-centric: organised around structural site, not repair-edit action
+
+families:
+
+  # ── A: Call and Interface Interaction ────────────────────────────
+  - family_id: "A"
+    name: "call_interface"
+    description: "Call / constructor invocation and interface interaction sites"
+    enabled: true
+    subtypes:
+
+      - subtype_id: "A1"
+        name: "call_statement"
+        description: "Single-line method call or constructor invocation statement"
+        eligible_statement_kinds:
+          - "expression_statement"
+        eligible_parent_types: []
+        eligible_roles: []
+        eligible_node_patterns:
+          - "method_invocation"
+          - "object_creation_expression"
+          - "explicit_constructor_invocation"
+        notes: "Largest category in defect data (~10k lines). Covers foo.bar(), new Foo(), super()/this()."
+        enabled: true
+
+      - subtype_id: "A2"
+        name: "call_chain_fragment"
+        description: "Multi-line call chain or multi-argument invocation fragment"
+        eligible_statement_kinds:
+          - "expression_statement"
+          - "local_variable_declaration"
+          - "return_statement"
+        eligible_parent_types: []
+        eligible_roles: []
+        eligible_node_patterns:
+          - "method_invocation"
+          - "argument_list"
+        notes: "Lines that are continuation of a call spanning multiple lines. Identified by depth>2 or parent being an argument_list."
+        enabled: true
+
+  # ── B: State Update and Value Flow ──────────────────────────────
+  - family_id: "B"
+    name: "state_value_flow"
+    description: "Assignment, initialisation, and value-producing sites"
+    enabled: true
+    subtypes:
+
+      - subtype_id: "B1"
+        name: "assignment_rhs"
+        description: "Assignment or compound-assignment right-hand side"
+        eligible_statement_kinds:
+          - "expression_statement"
+        eligible_parent_types:
+          - "block"
+        eligible_roles: []
+        eligible_node_patterns:
+          - "assignment_expression"
+        notes: "Covers x = expr, x += expr, etc."
+        enabled: true
+
+      - subtype_id: "B2"
+        name: "local_decl_init"
+        description: "Local variable declaration with initialiser"
+        eligible_statement_kinds:
+          - "local_variable_declaration"
+        eligible_parent_types: []
+        eligible_roles: []
+        eligible_node_patterns:
+          - "variable_declarator"
+        notes: "int x = expr; String s = foo();"
+        enabled: true
+
+      - subtype_id: "B3"
+        name: "return_throw_value"
+        description: "Return or throw statement with a value expression"
+        eligible_statement_kinds:
+          - "return_statement"
+          - "throw_statement"
+        eligible_parent_types: []
+        eligible_roles: []
+        eligible_node_patterns: []
+        notes: "return expr; throw new XxxException(...);"
+        enabled: true
+
+  # ── C: Control Flow ─────────────────────────────────────────────
+  - family_id: "C"
+    name: "control_flow"
+    description: "Branch conditions, loop guards, and control transfer"
+    enabled: true
+    subtypes:
+
+      - subtype_id: "C1"
+        name: "branch_loop_condition"
+        description: "Condition line of if / while / for / enhanced-for"
+        eligible_statement_kinds:
+          - "if_statement"
+          - "while_statement"
+          - "for_statement"
+          - "enhanced_for_statement"
+        eligible_parent_types: []
+        eligible_roles: []
+        eligible_node_patterns: []
+        notes: "The statement-kind alone identifies condition lines because body lines have their own statement kinds (expression_statement, etc)."
+        enabled: true
+
+      - subtype_id: "C2"
+        name: "switch_else_skeleton"
+        description: "Switch case / default / else clause skeleton"
+        eligible_statement_kinds:
+          - "if_statement"
+          - "block"
+        eligible_parent_types:
+          - "if_statement"
+          - "switch_expression"
+          - "switch_statement"
+        eligible_roles:
+          - "alternative"
+          - "consequence"
+        eligible_node_patterns: []
+        notes: "Structural lines of else / case / default."
+        enabled: true
+
+      - subtype_id: "C3"
+        name: "break_continue_transfer"
+        description: "Break, continue, or labelled transfer statement"
+        eligible_statement_kinds:
+          - "break_statement"
+          - "continue_statement"
+        eligible_parent_types: []
+        eligible_roles: []
+        eligible_node_patterns: []
+        notes: "break; continue; break LABEL;"
+        enabled: true
+
+      - subtype_id: "C4"
+        name: "try_catch_finally"
+        description: "Try/catch/finally/synchronized control clause"
+        eligible_statement_kinds:
+          - "block"
+        eligible_parent_types:
+          - "try_statement"
+          - "try_with_resources_statement"
+          - "catch_clause"
+          - "finally_clause"
+          - "synchronized_statement"
+        eligible_roles:
+          - "body"
+        eligible_node_patterns: []
+        notes: "Lines inside catch/finally/synchronized blocks."
+        enabled: true
+
+  # ── D: Declaration and Signature ────────────────────────────────
+  - family_id: "D"
+    name: "declaration_signature"
+    description: "Method/constructor signatures and field declarations"
+    enabled: true
+    subtypes:
+
+      - subtype_id: "D1"
+        name: "method_constructor_sig"
+        description: "Method or constructor signature line"
+        eligible_statement_kinds: []
+        eligible_parent_types:
+          - "class_body"
+          - "interface_body"
+          - "enum_body"
+        eligible_roles: []
+        eligible_node_patterns:
+          - "method_declaration"
+          - "constructor_declaration"
+          - "formal_parameters"
+        notes: "Method/constructor declarations are children of class_body. Distinguished from D2 by node_patterns."
+        enabled: true
+
+      - subtype_id: "D2"
+        name: "field_class_init"
+        description: "Field declaration or class-level initialisation"
+        eligible_statement_kinds: []
+        eligible_parent_types:
+          - "class_body"
+          - "interface_body"
+          - "enum_body"
+        eligible_roles: []
+        eligible_node_patterns:
+          - "field_declaration"
+          - "static_initializer"
+        notes: "private int count = 0; static { ... }"
+        enabled: true
+
+  # ── E: File and Type Scaffolding ────────────────────────────────
+  - family_id: "E"
+    name: "file_type_scaffold"
+    description: "Import, annotation, class/interface/enum headers"
+    enabled: true
+    subtypes:
+
+      - subtype_id: "E1"
+        name: "import_annotation"
+        description: "Import statement or annotation"
+        eligible_statement_kinds: []
+        eligible_parent_types:
+          - "program"
+        eligible_roles: []
+        eligible_node_patterns:
+          - "import_declaration"
+          - "marker_annotation"
+          - "annotation"
+          - "package_declaration"
+        notes: "import java.util.List; @Override"
+        enabled: true
+
+      - subtype_id: "E2"
+        name: "class_interface_header"
+        description: "Class, interface, or enum declaration header"
+        eligible_statement_kinds: []
+        eligible_parent_types: []
+        eligible_roles: []
+        eligible_node_patterns:
+          - "class_declaration"
+          - "interface_declaration"
+          - "enum_declaration"
+        notes: "public class Foo extends Bar implements Baz {"
+        enabled: true

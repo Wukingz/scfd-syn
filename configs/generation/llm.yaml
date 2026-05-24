@@ -1,0 +1,10 @@
+generation:
+  model_name: "deepseek-ai/DeepSeek-V4-Flash"
+  temperature: 0.5
+  max_tokens: 1024
+  batch_size: 10
+  retries: 2
+  examples_per_prompt: 3
+  strategy: "slot_local_defect"
+  api_base: "https://api.siliconflow.cn/v1"
+  api_key_env: "SILICONFLOW_API_KEY"

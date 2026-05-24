@@ -1,0 +1,147 @@
+{
+  "overview": {
+    "total_defect_lines": 4704,
+    "total_clean_lines": 643373,
+    "releases": [
+      "jruby-1.1",
+      "jruby-1.4.0",
+      "jruby-1.5.0",
+      "jruby-1.7.0.preview1"
+    ],
+    "num_releases": 4
+  },
+  "pattern_budgets": {
+    "case_label": 0.154,
+    "method_call": 0.145,
+    "assign_method_call": 0.124,
+    "if_condition": 0.115,
+    "return": 0.108,
+    "assign_other": 0.081,
+    "assign_new_object": 0.052,
+    "function_call": 0.049,
+    "throw": 0.032,
+    "catch": 0.021,
+    "assign_function_call": 0.021,
+    "else_branch": 0.02,
+    "assign_numeric_literal": 0.019,
+    "try": 0.018,
+    "for_loop": 0.014,
+    "while_loop": 0.007,
+    "other.counter_update": 0.005,
+    "break": 0.005,
+    "continue": 0.005,
+    "switch": 0.005
+  },
+  "statement_patterns": [
+    {
+      "pattern": "other",
+      "defect_count": 3137,
+      "defect_pct": 66.69
+    },
+    {
+      "pattern": "case_label",
+      "defect_count": 243,
+      "defect_pct": 5.17
+    },
+    {
+      "pattern": "method_call",
+      "defect_count": 225,
+      "defect_pct": 4.78
+    },
+    {
+      "pattern": "assign_method_call",
+      "defect_count": 193,
+      "defect_pct": 4.1
+    },
+    {
+      "pattern": "if_condition",
+      "defect_count": 178,
+      "defect_pct": 3.78
+    },
+    {
+      "pattern": "return",
+      "defect_count": 168,
+      "defect_pct": 3.57
+    },
+    {
+      "pattern": "assign_other",
+      "defect_count": 127,
+      "defect_pct": 2.7
+    },
+    {
+      "pattern": "assign_new_object",
+      "defect_count": 82,
+      "defect_pct": 1.74
+    },
+    {
+      "pattern": "function_call",
+      "defect_count": 76,
+      "defect_pct": 1.62
+    },
+    {
+      "pattern": "throw",
+      "defect_count": 49,
+      "defect_pct": 1.04
+    },
+    {
+      "pattern": "catch",
+      "defect_count": 32,
+      "defect_pct": 0.68
+    },
+    {
+      "pattern": "assign_function_call",
+      "defect_count": 32,
+      "defect_pct": 0.68
+    },
+    {
+      "pattern": "else_branch",
+      "defect_count": 31,
+      "defect_pct": 0.66
+    },
+    {
+      "pattern": "assign_numeric_literal",
+      "defect_count": 29,
+      "defect_pct": 0.62
+    },
+    {
+      "pattern": "try",
+      "defect_count": 28,
+      "defect_pct": 0.6
+    },
+    {
+      "pattern": "import",
+      "defect_count": 27,
+      "defect_pct": 0.57
+    },
+    {
+      "pattern": "for_loop",
+      "defect_count": 22,
+      "defect_pct": 0.47
+    },
+    {
+      "pattern": "while_loop",
+      "defect_count": 11,
+      "defect_pct": 0.23
+    },
+    {
+      "pattern": "other.counter_update",
+      "defect_count": 8,
+      "defect_pct": 0.17
+    },
+    {
+      "pattern": "break",
+      "defect_count": 3,
+      "defect_pct": 0.06
+    },
+    {
+      "pattern": "continue",
+      "defect_count": 2,
+      "defect_pct": 0.04
+    },
+    {
+      "pattern": "switch",
+      "defect_count": 1,
+      "defect_pct": 0.02
+    }
+  ]
+}

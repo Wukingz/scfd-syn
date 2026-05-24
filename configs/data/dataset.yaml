@@ -1,0 +1,14 @@
+dataset:
+  raw_data_dir: "data/line-level-defect-prediction-master/Dataset"
+  releases:
+    - "activemq"
+    - "camel"
+    - "derby"
+    - "groovy"
+    - "hbase"
+    - "hive"
+    - "jruby"
+    - "lucene"
+    - "wicket"
+  file_level_pattern: "{release}/{release}_file_level.csv"
+  line_level_dir: "line-level"

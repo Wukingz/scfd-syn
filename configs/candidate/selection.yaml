@@ -1,0 +1,18 @@
+candidate:
+  context_lines_before: 5
+  context_lines_after: 5
+
+  scoring:
+    w_structural: 0.30
+    w_family: 0.15
+    w_subtype: 0.20
+    w_novelty: 0.20
+    w_failure: 0.05
+    w_diversity: 0.10
+
+  budget:
+    total_budget: 1000
+    per_family: 300
+    per_subtype: 100
+    per_file: 30
+    per_function: 10

@@ -1,0 +1,5 @@
+training:
+  window_size: 20
+  augmented_ratio: 0.3
+  predictor_command: ""
+  export_format: "jsonl"

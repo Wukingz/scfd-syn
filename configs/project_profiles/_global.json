@@ -1,0 +1,127 @@
+{
+  "overview": {
+    "total_defect_lines": 22366,
+    "num_releases": 32
+  },
+  "pattern_budgets": {
+    "method_call": 0.257,
+    "if_condition": 0.145,
+    "return": 0.107,
+    "assign_other": 0.097,
+    "assign_method_call": 0.08,
+    "function_call": 0.057,
+    "assign_new_object": 0.054,
+    "case_label": 0.03,
+    "else_branch": 0.03,
+    "assign_numeric_literal": 0.028,
+    "assign_function_call": 0.021,
+    "break": 0.018,
+    "for_loop": 0.016,
+    "throw": 0.014,
+    "while_loop": 0.009,
+    "catch": 0.008,
+    "try": 0.008,
+    "switch": 0.006,
+    "other.counter_update": 0.005,
+    "other.condition_continuation": 0.005,
+    "continue": 0.005
+  },
+  "statement_patterns": [
+    {
+      "pattern": "other",
+      "defect_count": 12358
+    },
+    {
+      "pattern": "method_call",
+      "defect_count": 8261
+    },
+    {
+      "pattern": "if_condition",
+      "defect_count": 4619
+    },
+    {
+      "pattern": "return",
+      "defect_count": 3412
+    },
+    {
+      "pattern": "assign_other",
+      "defect_count": 3098
+    },
+    {
+      "pattern": "assign_method_call",
+      "defect_count": 2558
+    },
+    {
+      "pattern": "function_call",
+      "defect_count": 1844
+    },
+    {
+      "pattern": "assign_new_object",
+      "defect_count": 1726
+    },
+    {
+      "pattern": "case_label",
+      "defect_count": 943
+    },
+    {
+      "pattern": "else_branch",
+      "defect_count": 936
+    },
+    {
+      "pattern": "assign_numeric_literal",
+      "defect_count": 900
+    },
+    {
+      "pattern": "import",
+      "defect_count": 750
+    },
+    {
+      "pattern": "assign_function_call",
+      "defect_count": 650
+    },
+    {
+      "pattern": "break",
+      "defect_count": 584
+    },
+    {
+      "pattern": "for_loop",
+      "defect_count": 500
+    },
+    {
+      "pattern": "throw",
+      "defect_count": 443
+    },
+    {
+      "pattern": "while_loop",
+      "defect_count": 276
+    },
+    {
+      "pattern": "catch",
+      "defect_count": 267
+    },
+    {
+      "pattern": "try",
+      "defect_count": 251
+    },
+    {
+      "pattern": "switch",
+      "defect_count": 178
+    },
+    {
+      "pattern": "other.counter_update",
+      "defect_count": 80
+    },
+    {
+      "pattern": "other.condition_continuation",
+      "defect_count": 39
+    },
+    {
+      "pattern": "continue",
+      "defect_count": 36
+    },
+    {
+      "pattern": "package",
+      "defect_count": 24
+    }
+  ]
+}

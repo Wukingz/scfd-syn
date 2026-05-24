@@ -1,0 +1,152 @@
+{
+  "overview": {
+    "total_defect_lines": 12002,
+    "total_clean_lines": 959613,
+    "releases": [
+      "hive-0.10.0",
+      "hive-0.12.0",
+      "hive-0.9.0"
+    ],
+    "num_releases": 3
+  },
+  "pattern_budgets": {
+    "method_call": 0.379,
+    "if_condition": 0.116,
+    "assign_method_call": 0.075,
+    "case_label": 0.054,
+    "else_branch": 0.05,
+    "break": 0.05,
+    "assign_new_object": 0.049,
+    "assign_other": 0.049,
+    "return": 0.048,
+    "function_call": 0.041,
+    "while_loop": 0.016,
+    "switch": 0.015,
+    "for_loop": 0.013,
+    "assign_function_call": 0.009,
+    "throw": 0.006,
+    "try": 0.005,
+    "catch": 0.005,
+    "assign_numeric_literal": 0.005,
+    "other.condition_continuation": 0.005,
+    "other.counter_update": 0.005,
+    "continue": 0.005
+  },
+  "statement_patterns": [
+    {
+      "pattern": "method_call",
+      "defect_count": 3849,
+      "defect_pct": 32.07
+    },
+    {
+      "pattern": "other",
+      "defect_count": 1817,
+      "defect_pct": 15.14
+    },
+    {
+      "pattern": "if_condition",
+      "defect_count": 1178,
+      "defect_pct": 9.82
+    },
+    {
+      "pattern": "assign_method_call",
+      "defect_count": 768,
+      "defect_pct": 6.4
+    },
+    {
+      "pattern": "case_label",
+      "defect_count": 550,
+      "defect_pct": 4.58
+    },
+    {
+      "pattern": "else_branch",
+      "defect_count": 517,
+      "defect_pct": 4.31
+    },
+    {
+      "pattern": "break",
+      "defect_count": 512,
+      "defect_pct": 4.27
+    },
+    {
+      "pattern": "assign_new_object",
+      "defect_count": 507,
+      "defect_pct": 4.22
+    },
+    {
+      "pattern": "assign_other",
+      "defect_count": 499,
+      "defect_pct": 4.16
+    },
+    {
+      "pattern": "return",
+      "defect_count": 497,
+      "defect_pct": 4.14
+    },
+    {
+      "pattern": "function_call",
+      "defect_count": 415,
+      "defect_pct": 3.46
+    },
+    {
+      "pattern": "while_loop",
+      "defect_count": 164,
+      "defect_pct": 1.37
+    },
+    {
+      "pattern": "switch",
+      "defect_count": 151,
+      "defect_pct": 1.26
+    },
+    {
+      "pattern": "import",
+      "defect_count": 134,
+      "defect_pct": 1.12
+    },
+    {
+      "pattern": "for_loop",
+      "defect_count": 131,
+      "defect_pct": 1.09
+    },
+    {
+      "pattern": "assign_function_call",
+      "defect_count": 89,
+      "defect_pct": 0.74
+    },
+    {
+      "pattern": "throw",
+      "defect_count": 64,
+      "defect_pct": 0.53
+    },
+    {
+      "pattern": "try",
+      "defect_count": 41,
+      "defect_pct": 0.34
+    },
+    {
+      "pattern": "catch",
+      "defect_count": 37,
+      "defect_pct": 0.31
+    },
+    {
+      "pattern": "assign_numeric_literal",
+      "defect_count": 36,
+      "defect_pct": 0.3
+    },
+    {
+      "pattern": "other.condition_continuation",
+      "defect_count": 25,
+      "defect_pct": 0.21
+    },
+    {
+      "pattern": "other.counter_update",
+      "defect_count": 16,
+      "defect_pct": 0.13
+    },
+    {
+      "pattern": "continue",
+      "defect_count": 5,
+      "defect_pct": 0.04
+    }
+  ]
+}

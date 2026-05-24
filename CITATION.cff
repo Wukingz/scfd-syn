@@ -1,0 +1,17 @@
+﻿cff-version: 1.2.0
+message: "If you use SCFD-Syn, please cite the accompanying paper."
+title: "SCFD-Syn: Plug-and-Play Line-Level Defect Prediction Enhancement via LLM-Based Structure-Controlled Fault Data Synthesis"
+authors:
+  - family-names: "Tao"
+    given-names: "HongWei"
+  - family-names: "Wu"
+    given-names: "LinGe"
+  - family-names: "Zhang"
+    given-names: "ZhiCheng"
+  - family-names: "Yuan"
+    given-names: "Hang"
+  - family-names: "Xie"
+    given-names: "YongHeng"
+version: "0.1.0"
+date-released: "2026-05-24"
+license: "MIT"

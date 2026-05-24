@@ -1,0 +1,4 @@
+feedback:
+  reweight_strategy: "gap_score"
+  min_samples_for_reweight: 10
+  smoothing_alpha: 0.1

@@ -8,8 +8,24 @@ from pathlib import Path
 from typing import Any
 
 from scfd_syn.policy.generation_policy import PatternGenerationPolicy
+from scfd_syn.project_context.runner import load_build_results
+from scfd_syn.schemas.project_context import BuildStatus
 from scfd_syn.schemas.validation import AcceptedSample
 from scfd_syn.utils.io import read_jsonl, write_json, write_jsonl
+
+
+class BuildQualifiedDeficitError(ValueError):
+    """Raised after auditable artifacts are written when the quota is unmet."""
+
+    def __init__(self, summary: dict[str, Any], paths: dict[str, Path]) -> None:
+        self.summary = summary
+        self.paths = paths
+        super().__init__(
+            "build-qualified target not met: "
+            f"selected={summary.get('build_qualified_pool_size', summary['final_accepted'])} "
+            f"target={summary['requested_target_count']} "
+            f"deficit={summary['build_qualified_deficit']}"
+        )
 
 
 def finalize_samples(
@@ -20,6 +36,8 @@ def finalize_samples(
     target_count: int,
     max_risk: str | None = None,
     min_realism_score: int = 0,
+    project_context_build_results: Path | None = None,
+    allow_uncompiled: bool = False,
 ) -> tuple[list[AcceptedSample], dict[str, Any], dict[str, Path]]:
     """Select final training samples from quality-passed samples.
 
@@ -31,12 +49,65 @@ def finalize_samples(
     if target_count <= 0:
         raise ValueError("target_count must be positive")
     samples = [AcceptedSample(**rec) for rec in read_jsonl(quality_passed_path)]
+    gate_before = len(samples)
+    if project_context_build_results is None:
+        if not allow_uncompiled:
+            raise ValueError(
+                "formal finalization requires --project-context-build-results; "
+                "use --allow-uncompiled only for non-formal legacy runs"
+            )
+    else:
+        build_results = load_build_results(project_context_build_results)
+        joined: list[AcceptedSample] = []
+        for sample in samples:
+            result = build_results.get(sample.sample_id)
+            if result is None:
+                if sample.build_evidence is not None and sample.build_evidence.status == BuildStatus.BUILD_PASS:
+                    joined.append(sample)
+                continue
+            if result.status != BuildStatus.BUILD_PASS:
+                continue
+            joined.append(sample.model_copy(update={
+                "build_evidence": result.evidence(result_path=str(project_context_build_results)),
+            }))
+        samples = joined
     eligible = _filter_by_risk(samples, max_risk)
     eligible = _filter_by_realism(eligible, min_realism_score)
+    if not allow_uncompiled:
+        eligible = _one_sample_per_file(eligible)
     effective_target = min(target_count, len(eligible))
     selected = _select_by_profile(eligible, pattern_policy, effective_target)
     summary = _summary(samples, eligible, selected, pattern_policy, target_count, effective_target, max_risk, min_realism_score)
+    summary.update({
+        "project_context_build_gate": project_context_build_results is not None,
+        "non_formal_legacy_mode": project_context_build_results is None,
+        "pre_build_gate_candidates": gate_before,
+        "build_pass_candidates": len(samples) if project_context_build_results is not None else None,
+        "build_rejected_candidates": gate_before - len(samples) if project_context_build_results is not None else None,
+        "build_qualified_deficit": max(0, target_count - len(selected)),
+        "all_selected_build_pass": all(sample.build_evidence is not None and sample.build_evidence.status == BuildStatus.BUILD_PASS for sample in selected)
+        if project_context_build_results is not None else False,
+        "status": (
+            "legacy_complete" if len(selected) >= target_count else "legacy_partial"
+        ) if allow_uncompiled else (
+            "complete" if len(selected) >= target_count else "incomplete"
+        ),
+        "finalized_for_training": len(selected) >= target_count or allow_uncompiled,
+    })
     paths = export_finalized_samples(selected, summary, output_dir)
+    if not allow_uncompiled and len(selected) < target_count:
+        write_jsonl(output_dir / "build_qualified_pool.jsonl", [_dump(sample) for sample in selected])
+        summary["build_qualified_pool_size"] = len(selected)
+        summary["final_accepted"] = 0
+        write_jsonl(paths["accepted"], [])
+        write_json(paths["summary"], summary)
+        write_json(output_dir / "build_deficit.json", {
+            "status": "incomplete",
+            "target": target_count,
+            "build_qualified_pool_size": len(selected),
+            "deficit": summary["build_qualified_deficit"],
+        })
+        raise BuildQualifiedDeficitError(summary, paths)
     return selected, summary, paths
 
 
@@ -155,6 +226,20 @@ def _filter_by_risk(samples: list[AcceptedSample], max_risk: str | None) -> list
         sample for sample in samples
         if _risk_value(sample.risk_level or "low") <= max_value
     ]
+
+
+def _one_sample_per_file(samples: list[AcceptedSample]) -> list[AcceptedSample]:
+    """Deterministically keep at most one candidate from each project file."""
+    ranked = sorted(samples, key=_sample_rank)
+    selected: list[AcceptedSample] = []
+    seen: set[str] = set()
+    for sample in ranked:
+        normalized = sample.original_file.replace("\\", "/")
+        if normalized in seen:
+            continue
+        seen.add(normalized)
+        selected.append(sample)
+    return selected
 
 
 def _risk_value(level: str) -> int:

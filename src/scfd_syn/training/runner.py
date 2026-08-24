@@ -8,6 +8,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from scfd_syn.schemas.validation import AcceptedSample
+from scfd_syn.schemas.project_context import BuildStatus
 from scfd_syn.training.cropper import WindowCropConfig, crop_windows
 from scfd_syn.training.exporters import export_augmented_release_csv, normalized_file_to_reference_rows
 from scfd_syn.training.placement import PlacementConfig, build_placed_release_csv, write_add_only_placement_artifacts
@@ -38,10 +39,21 @@ class TrainingRunConfig(BaseModel):
     min_realism_score: int = 4
     max_risk: str | None = "low"
     require_effective_change: bool = True
+    allow_uncompiled: bool = False
 
 
 def build_augmented_release(config: TrainingRunConfig) -> tuple[Path, list, dict[str, Any]]:
     accepted = [AcceptedSample(**rec) for rec in read_jsonl(config.accepted_samples_path)]
+    if not config.allow_uncompiled:
+        unqualified = [
+            sample.sample_id for sample in accepted
+            if sample.build_evidence is None or sample.build_evidence.status != BuildStatus.BUILD_PASS
+        ]
+        if unqualified:
+            raise ValueError(
+                "formal training integration requires BUILD_PASS evidence for every sample; "
+                f"unqualified={len(unqualified)} first={unqualified[:5]}"
+            )
     file_records = {rec["file_path"]: rec for rec in read_jsonl(config.normalized_release_dir / "files.jsonl")}
     windows = crop_windows(accepted, file_records, config=config.window)
 
@@ -89,6 +101,8 @@ def build_augmented_release(config: TrainingRunConfig) -> tuple[Path, list, dict
         "baseline_rows": len(baseline_rows),
         "csv_path": str(csv_path),
         "placement": placement_summary,
+        "project_context_build_gate": not config.allow_uncompiled,
+        "non_formal_legacy_mode": config.allow_uncompiled,
     }
     write_json(config.output_dir / "training_summary.json", summary)
     return csv_path, windows, summary

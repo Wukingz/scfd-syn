@@ -32,6 +32,7 @@ def test_finalize_samples_uses_profile_budgets_and_prefers_low_risk(tmp_path):
         output_dir,
         pattern_policy=policy,
         target_count=5,
+        allow_uncompiled=True,
     )
 
     selected_ids = {sample.sample_id for sample in selected}
@@ -65,6 +66,7 @@ def test_finalize_samples_max_risk_excludes_high_risk_and_reports_shortage(tmp_p
         pattern_policy=policy,
         target_count=4,
         max_risk="low",
+        allow_uncompiled=True,
     )
 
     assert len(selected) == 2
@@ -95,6 +97,7 @@ def test_finalize_samples_reports_pattern_shortage(tmp_path):
         output_dir,
         pattern_policy=policy,
         target_count=5,
+        allow_uncompiled=True,
     )
 
     shortage = summary["pattern_shortage"]["method_call"]

@@ -195,9 +195,14 @@ def _accepted_sample(sample: GeneratedSample, template: StructuralTemplate, repo
     metadata = _v2_metadata(sample, template)
     return AcceptedSample(
         sample_id=sample.sample_id,
+        template_id=template.template_id,
         catalog_ref=sample.catalog_ref,
+        release=template.release,
         original_file=template.file_path,
         original_line_number=original_lines[0] if original_lines else template.target_line_number,
+        original_line=template.target_line,
+        original_line_label=int(labels[0]) if labels else None,
+        replacement_physical_lines=max(1, len((sample.edited_line or "").splitlines())),
         filtered_line_number=filtered_lines[0] if filtered_lines else None,
         function_local_line_number=local_lines[0] if local_lines else None,
         aligned_original_lines=original_lines,

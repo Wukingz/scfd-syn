@@ -78,8 +78,17 @@ SCFD-Syn is organized as a staged command-line pipeline:
 4. Select candidate real defective lines.
 5. Build structure-controlled templates.
 6. Generate synthetic edits with the configured LLM.
-7. Validate generated samples through syntax, structure, semantic, deduplication, label-alignment, and distribution checks.
-8. Finalize accepted synthetic samples and integrate them into downstream training data.
+7. Validate generated samples through local syntax, structure, semantic, deduplication, label-alignment, and distribution checks.
+8. Apply each edit to a fingerprinted official checkout and compile the clean baseline and single-edit mutant with the same project configuration.
+9. Reject build failures and generate replacements from unused files until the requested build-qualified quota is reached.
+10. Finalize build-qualified samples and integrate them into downstream training data.
+
+Local `SemanticCheck` detects rule-expressible risks but is not a compilation
+guarantee. Formal finalization therefore requires `ProjectContextBuildCheck`
+evidence with `status=BUILD_PASS`; training integration repeats this assertion.
+The optional project test stage provides behavioral evidence but is not an
+acceptance gate. See [ProjectContextBuildCheck](docs/project-context-build-check.md)
+for the protocol, status definitions, configuration examples, and resume rules.
 
 Use the CLI to inspect all available commands:
 
@@ -93,6 +102,8 @@ Example command shape:
 python -m scfd_syn.cli.main select-candidates --help
 python -m scfd_syn.cli.main run-generation --help
 python -m scfd_syn.cli.main run-validation --help
+python -m scfd_syn.cli.main run-project-context-build --help
+python -m scfd_syn.cli.main run-build-qualified-loop --help
 ```
 
 The helper script `scripts/run_rounds_2_to_8.ps1` records selected generation rounds used during development. It assumes local artifact directories such as `artifacts/normalized` and `artifacts/ast_cache`; prepare those directories before running it.
@@ -109,6 +120,12 @@ The GitHub repository is code-focused. It excludes:
 - `artifacts/training`: downstream training data
 
 Create these directories locally as needed. They are ignored by Git to avoid committing multi-gigabyte generated data.
+
+The repository contains the general build-validation implementation and example
+profiles, but not official project source trees, JDKs, dependency caches, build
+logs, or project-specific empirical audit assets. Consequently, this code-only
+repository does not itself claim any project-level build-pass count; such counts
+must be supported by the corresponding paper artifact release.
 
 ## Local path defaults
 

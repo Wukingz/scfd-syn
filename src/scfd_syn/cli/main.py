@@ -518,6 +518,123 @@ def run_validation(
     click.echo(f"Output: {round_output_dir}")
 
 
+@cli.command("run-project-context-build")
+@click.option("--accepted-samples", type=click.Path(exists=True, path_type=Path), required=True)
+@click.option("--profile", type=click.Path(exists=True, path_type=Path), required=True)
+@click.option("--output-dir", type=click.Path(path_type=Path), required=True)
+@click.option("--workers", type=int, default=None, help="Requested workers; execution remains conservative for shared build caches")
+@click.option("--sample-id", "sample_ids", multiple=True, help="Run only selected sample IDs")
+@click.option("--limit", type=int, default=None)
+@click.option("--resume/--no-resume", default=True)
+@click.option("--run-tests/--skip-tests", default=False, help="Tests are evidence only and never an acceptance gate")
+def run_project_context_build(
+    accepted_samples: Path,
+    profile: Path,
+    output_dir: Path,
+    workers: int | None,
+    sample_ids: tuple[str, ...],
+    limit: int | None,
+    resume: bool,
+    run_tests: bool,
+) -> None:
+    """Compile each candidate in an isolated official project checkout."""
+    from scfd_syn.project_context.runner import run_project_context_build as _run_build
+
+    _results, summary, paths = _run_build(
+        accepted_samples,
+        profile,
+        output_dir,
+        resume=resume,
+        run_tests=run_tests,
+        workers=workers,
+        sample_ids=set(sample_ids) if sample_ids else None,
+        limit=limit,
+    )
+    click.echo(
+        f"Project-context build: pass={summary['build_pass']}/{summary['total']} "
+        f"statuses={summary['status_counts']}"
+    )
+    click.echo(f"Results: {paths['jsonl']}")
+
+
+@cli.command("import-project-context-build")
+@click.option("--results", "results_csv", type=click.Path(exists=True, path_type=Path), required=True)
+@click.option("--accepted-samples", type=click.Path(exists=True, path_type=Path), required=True)
+@click.option("--output-dir", type=click.Path(path_type=Path), required=True)
+def import_project_context_build(results_csv: Path, accepted_samples: Path, output_dir: Path) -> None:
+    """Import and normalize externally executed build results."""
+    from scfd_syn.project_context.runner import import_project_context_build as _import_build
+
+    _results, summary, paths = _import_build(results_csv, accepted_samples, output_dir)
+    click.echo(f"Imported {summary['total']} build results; BUILD_PASS={summary['build_pass']}")
+    click.echo(f"Canonical results: {paths['jsonl']}")
+
+
+@cli.command("run-build-qualified-loop")
+@click.option("--project", required=True)
+@click.option("--release", required=True)
+@click.option("--target-count", type=int, required=True)
+@click.option("--build-profile", type=click.Path(exists=True, path_type=Path), required=True)
+@click.option("--artifacts-root", type=click.Path(path_type=Path), default="artifacts")
+@click.option("--output-dir", type=click.Path(path_type=Path), default="artifacts/build_qualified")
+@click.option("--normalized-dir", type=click.Path(exists=True, path_type=Path), default="artifacts/normalized")
+@click.option("--ast-cache-dir", type=click.Path(path_type=Path), default="artifacts/ast_cache")
+@click.option("--catalog-file", type=click.Path(exists=True, path_type=Path), default="configs/target_types/catalog.yaml")
+@click.option("--start-round", type=int, default=0)
+@click.option("--max-new-llm-calls", type=int, default=500)
+@click.option("--resume/--no-resume", default=True)
+@click.option("--dry-run-generation/--real-generation", default=False)
+@click.option("--initial-pool", type=click.Path(exists=True, path_type=Path), default=None)
+@click.option("--run-tests/--skip-tests", default=False)
+@click.pass_context
+def run_build_qualified_loop(
+    ctx: click.Context,
+    project: str,
+    release: str,
+    target_count: int,
+    build_profile: Path,
+    artifacts_root: Path,
+    output_dir: Path,
+    normalized_dir: Path,
+    ast_cache_dir: Path,
+    catalog_file: Path,
+    start_round: int,
+    max_new_llm_calls: int,
+    resume: bool,
+    dry_run_generation: bool,
+    initial_pool: Path | None,
+    run_tests: bool,
+) -> None:
+    """Reject build failures and generate replacements on previously unused files."""
+    from scfd_syn.orchestration.build_qualified_loop import BuildQualifiedLoopConfig, run_build_qualified_loop as _run_loop
+
+    summary = _run_loop(BuildQualifiedLoopConfig(
+        project=project,
+        release=release,
+        target_count=target_count,
+        build_profile=build_profile,
+        artifacts_root=artifacts_root,
+        output_dir=output_dir,
+        config_dir=ctx.obj["config_dir"],
+        normalized_dir=normalized_dir,
+        ast_cache_dir=ast_cache_dir,
+        catalog_file=catalog_file,
+        start_round=start_round,
+        max_new_llm_calls=max_new_llm_calls,
+        resume=resume,
+        dry_run_generation=dry_run_generation,
+        initial_pool_path=initial_pool,
+        run_project_tests=run_tests,
+    ))
+    click.echo(
+        f"Build-qualified loop status={summary['status']} "
+        f"selected={summary.get('selected', summary.get('selected_build_pass_pool', 0))} "
+        f"target={summary['target']}"
+    )
+    if summary["status"] != "complete":
+        raise click.ClickException(f"build-qualified deficit remains: {summary['deficit']}")
+
+
 @cli.command()
 @click.option("--round-index", type=int, default=0)
 @click.option("--validation-dir", type=click.Path(exists=True, path_type=Path), default="artifacts/validation")
@@ -529,6 +646,8 @@ def run_validation(
 @click.option("--defect-profile-path", type=click.Path(path_type=Path), default="/root/SCFD-Syn/tools/defect_profile_output/defect_profile.json")
 @click.option("--pattern-policy-file", type=click.Path(path_type=Path), default=None)
 @click.option("--project-profile", type=str, default=None, help="Project profile name or JSON path, e.g. activemq")
+@click.option("--project-context-build-results", type=click.Path(exists=True, path_type=Path), default=None, help="Canonical build_results.jsonl; required for formal finalization")
+@click.option("--allow-uncompiled", is_flag=True, default=False, help="Legacy non-formal mode; output is explicitly marked unsuitable for revised-paper results")
 @click.pass_context
 def finalize_samples(
     ctx: click.Context,
@@ -542,6 +661,8 @@ def finalize_samples(
     defect_profile_path: Path,
     pattern_policy_file: Path | None,
     project_profile: str | None,
+    project_context_build_results: Path | None,
+    allow_uncompiled: bool,
 ) -> None:
     """Finalize training samples by sampling quality-passed records with project profile budgets."""
     from scfd_syn.policy.runtime import build_runtime_policy
@@ -571,14 +692,19 @@ def finalize_samples(
         round_output_dir,
         target_count,
     )
-    _selected, summary, _paths = _finalize_samples(
-        quality_passed_path,
-        round_output_dir,
-        pattern_policy=pattern_policy,
-        target_count=target_count,
-        max_risk=max_risk,
-        min_realism_score=min_realism_score,
-    )
+    try:
+        _selected, summary, _paths = _finalize_samples(
+            quality_passed_path,
+            round_output_dir,
+            pattern_policy=pattern_policy,
+            target_count=target_count,
+            max_risk=max_risk,
+            min_realism_score=min_realism_score,
+            project_context_build_results=project_context_build_results,
+            allow_uncompiled=allow_uncompiled,
+        )
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
     click.echo(
         f"Finalized {summary['final_accepted']} samples from {summary['quality_passed']} "
         f"quality-passed candidates (target={target_count})"
@@ -615,6 +741,7 @@ def finalize_samples(
 @click.option("--min-realism-score", type=int, default=4, help="Minimum realism score for non-add-only placement")
 @click.option("--max-risk", type=click.Choice(["low", "medium", "high"]), default="low", help="Risk cap for non-add-only placement")
 @click.option("--require-effective-change/--allow-no-effective-change", default=True, help="Discard samples whose processed target line is unchanged")
+@click.option("--allow-uncompiled", is_flag=True, default=False, help="Legacy non-formal mode; formal training requires BUILD_PASS evidence")
 @click.pass_context
 def build_training_data(
     ctx: click.Context,
@@ -635,6 +762,7 @@ def build_training_data(
     min_realism_score: int,
     max_risk: str | None,
     require_effective_change: bool,
+    allow_uncompiled: bool,
 ) -> None:
     """Build augmented training dataset from accepted samples."""
     from scfd_syn.training.runner import TrainingRunConfig, run_training
@@ -667,6 +795,7 @@ def build_training_data(
         min_realism_score=min_realism_score,
         max_risk=max_risk,
         require_effective_change=require_effective_change,
+        allow_uncompiled=allow_uncompiled,
     ))
     click.echo(f"Built augmented release for {release}: windows={summary['training_windows']} accepted={summary['accepted_samples']}")
     click.echo(f"CSV: {summary['csv_path']}")
@@ -770,6 +899,12 @@ def run_feedback(ctx: click.Context, round_index: int, predictions_file: Path | 
 @click.option("--final-target-count", type=int, default=None, help="If set, run finalize-samples before training with this target count")
 @click.option("--final-max-risk", type=click.Choice(["low", "medium", "high"]), default=None, help="Risk cap used by run-round finalization")
 @click.option("--final-min-realism-score", type=int, default=0, help="Minimum realism score (1-5) for run-round finalization; 0=no filter, 4=recommended")
+@click.option("--project-build-profile", type=click.Path(exists=True, path_type=Path), default=None, help="YAML profile used by ProjectContextBuildCheck")
+@click.option("--project-build-results", type=click.Path(exists=True, path_type=Path), default=None, help="Canonical imported build_results.jsonl")
+@click.option("--require-project-context-build/--no-require-project-context-build", default=True)
+@click.option("--allow-uncompiled", is_flag=True, default=False, help="Explicit non-formal legacy mode")
+@click.option("--run-project-tests/--skip-project-tests", default=False, help="Optional evidence; does not affect acceptance")
+@click.option("--build-workers", type=int, default=1)
 @click.option("--allow-on-demand-ast/--require-ast-cache", default=True)
 @click.option("--selection-mode", type=click.Choice(["topk_ast", "file_on_demand", "cache_only"]), default="topk_ast")
 @click.option("--shallow-top-k", type=int, default=None)
@@ -794,6 +929,12 @@ def run_round(
     final_target_count: int | None,
     final_max_risk: str | None,
     final_min_realism_score: int,
+    project_build_profile: Path | None,
+    project_build_results: Path | None,
+    require_project_context_build: bool,
+    allow_uncompiled: bool,
+    run_project_tests: bool,
+    build_workers: int,
     allow_on_demand_ast: bool,
     selection_mode: str,
     shallow_top_k: int | None,
@@ -822,6 +963,12 @@ def run_round(
         final_target_count=final_target_count,
         final_max_risk=final_max_risk,
         final_min_realism_score=final_min_realism_score,
+        project_build_profile=project_build_profile,
+        project_build_results_path=project_build_results,
+        require_project_context_build=require_project_context_build,
+        allow_uncompiled=allow_uncompiled,
+        run_project_tests=run_project_tests,
+        build_workers=build_workers,
         allow_on_demand_ast=allow_on_demand_ast,
         selection_mode=selection_mode,
         shallow_top_k=shallow_top_k,

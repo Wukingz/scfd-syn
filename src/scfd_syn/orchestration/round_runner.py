@@ -25,8 +25,10 @@ from scfd_syn.schemas.orchestration import RoundSummary
 from scfd_syn.template.api import build_and_export_templates
 from scfd_syn.training.runner import TrainingRunConfig, run_training
 from scfd_syn.orchestration.v2_audit import write_v2_chain_audit
-from scfd_syn.utils.io import read_json, read_jsonl, read_yaml, write_json
+from scfd_syn.utils.io import read_json, read_jsonl, read_yaml, write_json, write_jsonl
 from scfd_syn.validation.finalize import finalize_samples
+from scfd_syn.project_context.runner import load_build_results, run_project_context_build
+from scfd_syn.schemas.project_context import BuildStatus
 from scfd_syn.validation.label_alignment import build_mapping_index
 from scfd_syn.validation.orchestrator import validate_from_artifacts
 
@@ -61,6 +63,16 @@ class RoundRunnerConfig(BaseModel):
     final_target_count: int | None = None
     final_max_risk: str | None = None
     final_min_realism_score: int = 0
+    project_build_profile: Path | None = None
+    project_build_results_path: Path | None = None
+    require_project_context_build: bool = True
+    allow_uncompiled: bool = False
+    run_project_tests: bool = False
+    build_workers: int = 1
+    build_qualified_pool_path: Path | None = None
+    excluded_files_path: Path | None = None
+    stop_after_project_context_build: bool = False
+    retry_temperature_step: float = 0.05
     output_dir: Path = Path("artifacts/rounds")
 
 
@@ -70,6 +82,7 @@ STAGE_ORDER = [
     "template_build",
     "generation",
     "validation",
+    "project_context_build",
     "finalize",
     "training_build",
     "feedback",
@@ -115,6 +128,8 @@ def run_round(config: RoundRunnerConfig, *, client: LLMClient | None = None) -> 
             shallow_top_k=config.shallow_top_k,
         )
         export_candidates(sampled, report, candidates_dir)
+    if config.excluded_files_path is not None:
+        _filter_build_loop_candidates(candidates_dir / "candidates.jsonl", config.excluded_files_path)
     candidate_count = _jsonl_count(candidates_dir / "candidates.jsonl")
     stage_results.append(_stage_result(StageName.CANDIDATE_SELECT, True, candidates_dir, candidate_count))
 
@@ -136,6 +151,7 @@ def run_round(config: RoundRunnerConfig, *, client: LLMClient | None = None) -> 
                 round_index=config.round_index,
                 limit=config.limit,
                 project_profile_path=config.project_profile_path,
+                retry_temperature_step=config.retry_temperature_step,
             ),
         )
     generated_count = _jsonl_count(generation_dir / "generated_samples.jsonl")
@@ -155,15 +171,75 @@ def run_round(config: RoundRunnerConfig, *, client: LLMClient | None = None) -> 
     rejected_count = _jsonl_count(validation_dir / "rejected_samples.jsonl")
     stage_results.append(_stage_result(StageName.VALIDATION, True, validation_dir, accepted_count + rejected_count))
 
-    if config.final_target_count is not None:
+    build_results_path = config.project_build_results_path
+    build_dir = config.artifacts_root / "project_context_build" / f"round_{config.round_index}"
+    build_required = config.require_project_context_build and not config.allow_uncompiled
+    if config.final_target_count is not None and build_required and build_results_path is None and config.project_build_profile is None:
+        raise ValueError(
+            "final_target_count requires a project build profile or canonical build results; "
+            "use allow_uncompiled only for a non-formal legacy run"
+        )
+    if config.project_build_profile is not None:
+        quality_path = validation_dir / "quality_passed_samples.jsonl"
+        if not quality_path.exists():
+            quality_path = validation_dir / "accepted_samples.jsonl"
+        if _should_run(config, "project_context_build", build_dir / "build_results.jsonl"):
+            run_project_context_build(
+                quality_path,
+                config.project_build_profile,
+                build_dir,
+                resume=config.resume,
+                run_tests=config.run_project_tests,
+                workers=config.build_workers,
+            )
+        build_results_path = build_dir / "build_results.jsonl"
+    if build_results_path is not None:
+        build_summary = _read_json_if_exists(build_results_path.parent / "build_summary.json")
+        stage_results.append(_stage_result(
+            StageName.PROJECT_CONTEXT_BUILD,
+            True,
+            build_results_path.parent,
+            int(build_summary.get("total", _jsonl_count(build_results_path))),
+            metrics={
+                "status_counts": build_summary.get("status_counts", {}),
+                "build_pass_rate": build_summary.get("build_pass_rate", 0.0),
+                "test_evidence_count": build_summary.get("test_evidence_count", 0),
+            },
+        ))
+    if config.stop_after_project_context_build:
+        summary = RoundSummary(
+            round_index=config.round_index,
+            started_at=started,
+            finished_at=datetime.now(timezone.utc),
+            stage_results=stage_results,
+            candidates_selected=candidate_count,
+            samples_generated=generated_count,
+            samples_accepted=accepted_count,
+            samples_rejected=rejected_count,
+            notes="round stopped after project-context build for build-qualified backfill",
+        )
+        write_json(round_dir / "round_summary.json", summary.model_dump(mode="json"))
+        return summary
+
+    final_target_count = config.final_target_count
+    if final_target_count is None and build_results_path is not None:
+        final_target_count = sum(
+            result.status == BuildStatus.BUILD_PASS
+            for result in load_build_results(build_results_path).values()
+        )
+        if final_target_count <= 0:
+            raise ValueError("project-context build produced no BUILD_PASS candidates")
+    if final_target_count is not None:
         if _should_run(config, "finalize", validation_dir / "final_sampling_summary.json"):
             finalize_samples(
                 validation_dir / "quality_passed_samples.jsonl",
                 validation_dir,
                 pattern_policy=pattern_policy,
-                target_count=config.final_target_count,
+                target_count=final_target_count,
                 max_risk=config.final_max_risk,
                 min_realism_score=config.final_min_realism_score,
+                project_context_build_results=build_results_path,
+                allow_uncompiled=config.allow_uncompiled,
             )
         accepted_count = _jsonl_count(validation_dir / "accepted_samples.jsonl")
         stage_results.append(_stage_result(StageName.FINALIZE, True, validation_dir, accepted_count))
@@ -179,6 +255,7 @@ def run_round(config: RoundRunnerConfig, *, client: LLMClient | None = None) -> 
                 output_dir=training_dir,
                 reference_root=config.reference_root,
                 invoke_predictor=config.invoke_predictor,
+                allow_uncompiled=config.allow_uncompiled,
             )
         )
     training_summary = _read_json_if_exists(training_dir / "training_summary.json")
@@ -251,11 +328,38 @@ def _stage_artifact(config: RoundRunnerConfig, stage: str) -> Path:
         "template_build": config.artifacts_root / "templates" / f"round_{config.round_index}" / "templates.jsonl",
         "generation": config.artifacts_root / "generation" / f"round_{config.round_index}" / "generated_samples.jsonl",
         "validation": config.artifacts_root / "validation" / f"round_{config.round_index}" / "validation_reports.jsonl",
+        "project_context_build": config.artifacts_root / "project_context_build" / f"round_{config.round_index}" / "build_results.jsonl",
         "finalize": config.artifacts_root / "validation" / f"round_{config.round_index}" / "final_sampling_summary.json",
         "training_build": config.artifacts_root / "training" / f"round_{config.round_index}" / "training_summary.json",
         "feedback": config.artifacts_root / "feedback" / f"round_{config.round_index}" / "feedback_summary.json",
     }
     return mapping[stage]
+
+
+def _filter_build_loop_candidates(candidates_path: Path, excluded_files_path: Path) -> None:
+    """Apply conservative backfill eligibility and previously-used-file exclusions."""
+    excluded = {
+        str(record.get("file_path") or record.get("original_file") or "").replace("\\", "/")
+        for record in read_jsonl(excluded_files_path)
+    } if excluded_files_path.exists() else set()
+    records = read_jsonl(candidates_path)
+    filtered = []
+    seen_files: set[str] = set()
+    for record in records:
+        filename = str(record.get("file_path") or "").replace("\\", "/")
+        lower = "/" + filename.lower().lstrip("/")
+        filtered_line = record.get("filtered_line_number")
+        if not filename or filename in excluded or filename in seen_files:
+            continue
+        if bool(record.get("line_label", False)):
+            continue
+        if "/src/test/" in lower or "/test/" in lower:
+            continue
+        if filtered_line is not None and int(filtered_line) > 1200:
+            continue
+        seen_files.add(filename)
+        filtered.append(record)
+    write_jsonl(candidates_path, filtered)
 
 
 def _load_round_weights(config: RoundRunnerConfig, catalog) -> WeightTable:
@@ -355,6 +459,21 @@ def _read_json_if_exists(path: Path) -> dict[str, Any]:
     return read_json(path) if path.exists() else {}
 
 
-def _stage_result(stage: StageName, success: bool, artifact_dir: Path, record_count: int) -> StageResult:
+def _stage_result(
+    stage: StageName,
+    success: bool,
+    artifact_dir: Path,
+    record_count: int,
+    *,
+    metrics: dict[str, Any] | None = None,
+) -> StageResult:
     now = datetime.now(timezone.utc)
-    return StageResult(stage=stage, success=success, started_at=now, finished_at=now, artifact_dir=artifact_dir, record_count=record_count)
+    return StageResult(
+        stage=stage,
+        success=success,
+        started_at=now,
+        finished_at=now,
+        artifact_dir=artifact_dir,
+        record_count=record_count,
+        metrics=metrics or {},
+    )

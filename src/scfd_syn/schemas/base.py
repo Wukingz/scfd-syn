@@ -19,6 +19,7 @@ class StageName(str, Enum):
     TEMPLATE_BUILD = "template_build"
     GENERATION = "generation"
     VALIDATION = "validation"
+    PROJECT_CONTEXT_BUILD = "project_context_build"
     FINALIZE = "finalize"
     TRAINING_BUILD = "training_build"
     FEEDBACK = "feedback"

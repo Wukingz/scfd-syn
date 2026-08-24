@@ -7,6 +7,7 @@ from enum import Enum
 from pydantic import BaseModel, Field
 
 from scfd_syn.schemas.catalog import CatalogRef
+from scfd_syn.schemas.project_context import BuildEvidence
 
 
 class ValidationPass(str, Enum):
@@ -61,9 +62,14 @@ class LabelAlignmentResult(BaseModel):
 class AcceptedSample(BaseModel):
     """A sample that passed all validation and is ready for training integration."""
     sample_id: str
+    template_id: str = Field(default="", description="Source structural template identifier")
     catalog_ref: CatalogRef
+    release: str = Field(default="", description="Official project release")
     original_file: str = Field(description="Source file the candidate came from")
     original_line_number: int = Field(ge=1)
+    original_line: str = Field(default="", description="Exact source line before injection")
+    original_line_label: int | None = Field(default=None, description="Original line-level label")
+    replacement_physical_lines: int = Field(default=1, ge=1)
     filtered_line_number: int | None = Field(default=None)
     function_local_line_number: int | None = Field(default=None)
     aligned_original_lines: list[int] = Field(default_factory=list)
@@ -84,3 +90,7 @@ class AcceptedSample(BaseModel):
     risk_level: str = Field(default="low")
     realism_score: int = Field(default=0, ge=0, le=5, description="Realism score 1-5: 1=unusable, 2=suspicious, 3=mechanical, 4=realistic, 5=project-realistic. 0=not scored.")
     realism_flags: list[str] = Field(default_factory=list, description="Realism check flags explaining the score")
+    build_evidence: BuildEvidence | None = Field(
+        default=None,
+        description="Project-context build evidence; required by formal finalization",
+    )

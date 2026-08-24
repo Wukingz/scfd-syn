@@ -7,7 +7,7 @@ import os
 import time
 import urllib.error
 import urllib.request
-from typing import Protocol
+from typing import Any, Protocol
 
 from pydantic import BaseModel, Field
 
@@ -32,6 +32,7 @@ class LLMCompletion(BaseModel):
     raw_completion: str
     latency_sec: float = Field(default=0.0, ge=0.0)
     retries_used: int = Field(default=0, ge=0)
+    usage: dict[str, Any] = Field(default_factory=dict)
 
 
 class LLMClient(Protocol):
@@ -94,6 +95,7 @@ class OpenAIChatClient:
                     raw_completion=content,
                     latency_sec=time.perf_counter() - start,
                     retries_used=attempt,
+                    usage=dict(data.get("usage") or {}),
                 )
             except urllib.error.HTTPError as exc:
                 last_error = exc

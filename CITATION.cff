@@ -12,6 +12,6 @@ authors:
     given-names: "Hang"
   - family-names: "Xie"
     given-names: "YongHeng"
-version: "0.1.0"
-date-released: "2026-05-24"
+version: "0.2.0"
+date-released: "2026-08-24"
 license: "MIT"

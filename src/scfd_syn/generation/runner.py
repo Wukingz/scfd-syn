@@ -40,6 +40,7 @@ class GenerationRunConfig(BaseModel):
     project_profile_path: Path | None = None
     include_failed_templates: bool = False
     max_workers: int = 3
+    retry_temperature_step: float = Field(default=0.05, ge=0.0)
 
 
 class GenerationRunResult(BaseModel):
@@ -153,9 +154,15 @@ def run_generation(
         for attempt in range(max_retries + 1):
             try:
                 # Bump temperature slightly on retries to get different output
-                if attempt > 0:
+                if attempt > 0 and cfg.retry_temperature_step > 0:
                     retry_req = GenerationRequest(
-                        **{**req.model_dump(), "temperature": min(req.temperature + 0.05 * attempt, 1.0)}
+                        **{
+                            **req.model_dump(),
+                            "temperature": min(
+                                req.temperature + cfg.retry_temperature_step * attempt,
+                                1.0,
+                            ),
+                        }
                     )
                     completion = client.generate(retry_req)
                 else:
@@ -460,6 +467,8 @@ def _failure_sample(request: GenerationRequest, exc: Exception) -> GeneratedSamp
 def _sample_from_completion(request: GenerationRequest, completion: LLMCompletion) -> GeneratedSample:
     parsed = postprocess_completion(completion.raw_completion)
     metadata = dict(parsed.metadata)
+    metadata.setdefault("api_usage", dict(completion.usage or {}))
+    metadata.setdefault("api_retries_used", completion.retries_used)
     metadata.setdefault("template_id", request.template_id)
     metadata.setdefault("statement_pattern", request.statement_pattern)
     metadata.setdefault("site_family", request.site_family)

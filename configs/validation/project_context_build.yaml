@@ -1,0 +1,37 @@
+# Copy this file and replace every placeholder with the frozen configuration
+# of the official project release. Commands are argv arrays and never shells.
+project_context_build:
+  project: activemq
+  release: activemq-5.0.0
+  source_root: /path/to/official/source
+  source_fingerprint: GIT_COMMIT_OR_64_CHARACTER_TREE_SHA256
+
+  compile_command:
+    - mvn
+    - -B
+    - -DskipTests
+    - compile
+
+  test_compile_command:
+    - mvn
+    - -B
+    - -DskipTests
+    - test-compile
+
+  test_command:
+    - mvn
+    - -B
+    - test
+
+  timeout_seconds: 600
+  workers: 1
+  environment:
+    JAVA_HOME: /path/to/jdk
+
+  require_clean_target: true
+  exclude_test_files: true
+  max_nonempty_line: 1200
+  max_replacement_physical_lines: 1
+  max_samples_per_file: 1
+  build_metadata_replacements: []
+  excluded_source_prefixes: []
